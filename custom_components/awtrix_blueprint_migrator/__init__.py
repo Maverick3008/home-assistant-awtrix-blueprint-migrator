@@ -23,8 +23,7 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
-_DATA_LOCK = "migration_lock"
-_DATA_REGISTERED = "service_registered"
+
 
 
 def _install_bundled_blueprint(config_dir: str) -> None:
@@ -95,14 +94,79 @@ async def _async_notify_error(hass: HomeAssistant, message: str) -> None:
     )
 
 
+async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
+    """Register the action once, independently of the entry lifecycle."""
+    from homeassistant.config_entries import ConfigEntryState
+    from homeassistant.core import ServiceCall
+    from .migration import async_migrate, async_notify_result
+
+    async def handle_migrate(call: ServiceCall) -> None:
+        from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+
+        entries = hass.config_entries.async_entries(DOMAIN)
+        loaded = [item for item in entries if item.state is ConfigEntryState.LOADED]
+        if len(loaded) != 1:
+            raise ServiceValidationError("AWTRIX Blueprint Migrator ist nicht geladen.")
+        entry = loaded[0]
+        async with entry.runtime_data:
+            if entry.state is not ConfigEntryState.LOADED:
+                raise ServiceValidationError("Die Integration wurde entladen.")
+            try:
+                target_awtrix_device = call.data.get(
+                    CONF_TARGET_AWTRIX_DEVICE,
+                    entry.data.get(CONF_TARGET_AWTRIX_DEVICE),
+                )
+                if not target_awtrix_device:
+                    raise HomeAssistantError(
+                        "Kein AWTRIX-Zielgerät konfiguriert. "
+                        "Bitte Integration neu einrichten oder Zielgerät in der Aktion angeben."
+                    )
+
+                result = await async_migrate(
+                    hass,
+                    list(call.data[CONF_AUTOMATIONS]),
+                    target_awtrix_device=target_awtrix_device,
+                    name_prefix=call.data.get(
+                        CONF_NAME_PREFIX,
+                        entry.data.get(CONF_NAME_PREFIX, DEFAULT_NAME_PREFIX),
+                    ),
+                    disable_originals=call.data[CONF_DISABLE_ORIGINALS],
+                    skip_existing=call.data[CONF_SKIP_EXISTING],
+                    dry_run=call.data[CONF_DRY_RUN],
+                )
+                await async_notify_result(hass, result)
+            except ServiceValidationError:
+                raise
+            except HomeAssistantError as err:
+                await _async_notify_error(hass, str(err))
+                raise ServiceValidationError(str(err)) from err
+            except Exception as err:
+                import logging
+
+                logging.getLogger(__name__).exception(
+                    "Unexpected error during AWTRIX blueprint migration"
+                )
+                message = f"{type(err).__name__}: {err}"
+                await _async_notify_error(hass, message)
+                raise ServiceValidationError(
+                    f"AWTRIX-Migration fehlgeschlagen: {message}"
+                ) from err
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_MIGRATE,
+        handle_migrate,
+        schema=_build_migrate_schema(True),
+    )
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up AWTRIX Blueprint Migrator."""
     # Import HA automation internals only after the config flow has created the
     # entry. This keeps config_flow.py independent from migration internals.
     from homeassistant.components import automation
-    from homeassistant.core import ServiceCall
 
-    from .migration import async_migrate, async_notify_result
 
     await hass.async_add_executor_job(_install_bundled_blueprint, hass.config.config_dir)
 
@@ -115,70 +179,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except (AttributeError, ImportError):
         pass
 
-    data = hass.data.setdefault(DOMAIN, {})
-    data.setdefault(_DATA_LOCK, asyncio.Lock())
-
-    if not data.get(_DATA_REGISTERED):
-
-        async def handle_migrate(call: ServiceCall) -> None:
-            from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-
-            async with data[_DATA_LOCK]:
-                try:
-                    target_awtrix_device = call.data.get(
-                        CONF_TARGET_AWTRIX_DEVICE,
-                        entry.data.get(CONF_TARGET_AWTRIX_DEVICE),
-                    )
-                    if not target_awtrix_device:
-                        raise HomeAssistantError(
-                            "Kein AWTRIX-Zielgerät konfiguriert. "
-                            "Bitte Integration neu einrichten oder Zielgerät in der Aktion angeben."
-                        )
-
-                    result = await async_migrate(
-                        hass,
-                        list(call.data[CONF_AUTOMATIONS]),
-                        target_awtrix_device=target_awtrix_device,
-                        name_prefix=call.data.get(
-                            CONF_NAME_PREFIX,
-                            entry.data.get(CONF_NAME_PREFIX, DEFAULT_NAME_PREFIX),
-                        ),
-                        disable_originals=call.data[CONF_DISABLE_ORIGINALS],
-                        skip_existing=call.data[CONF_SKIP_EXISTING],
-                        dry_run=call.data[CONF_DRY_RUN],
-                    )
-                    await async_notify_result(hass, result)
-                except ServiceValidationError:
-                    raise
-                except HomeAssistantError as err:
-                    await _async_notify_error(hass, str(err))
-                    raise ServiceValidationError(str(err)) from err
-                except Exception as err:
-                    import logging
-
-                    logging.getLogger(__name__).exception(
-                        "Unexpected error during AWTRIX blueprint migration"
-                    )
-                    message = f"{type(err).__name__}: {err}"
-                    await _async_notify_error(hass, message)
-                    raise ServiceValidationError(
-                        f"AWTRIX-Migration fehlgeschlagen: {message}"
-                    ) from err
-
-        hass.services.async_register(
-            DOMAIN,
-            SERVICE_MIGRATE,
-            handle_migrate,
-            schema=_build_migrate_schema(CONF_TARGET_AWTRIX_DEVICE in entry.data),
-        )
-        data[_DATA_REGISTERED] = True
-
+    entry.runtime_data = asyncio.Lock()
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload the integration."""
-    if hass.services.has_service(DOMAIN, SERVICE_MIGRATE):
-        hass.services.async_remove(DOMAIN, SERVICE_MIGRATE)
-    hass.data.pop(DOMAIN, None)
-    return True
+    """Keep the action registered and avoid interrupting a migration."""
+    return not entry.runtime_data.locked()

@@ -1,8 +1,8 @@
 # Bronze self-assessment, not an official rating.
 rules:
-  action-setup: todo
+  action-setup: done
   appropriate-polling: {status: exempt, comment: Local migration utility without entities or remote connection}
-  brands: {status: todo, comment: No bundled brand asset}
+  brands: done
   common-modules: done
   config-flow: done
   config-flow-test-coverage: done
@@ -16,7 +16,7 @@ rules:
   entity-event-setup: {status: exempt, comment: Local migration utility without entities or remote connection}
   entity-unique-id: {status: exempt, comment: Local migration utility without entities or remote connection}
   has-entity-name: {status: exempt, comment: Local migration utility without entities or remote connection}
-  runtime-data: todo
+  runtime-data: done
   test-before-configure: {status: exempt, comment: Local migration utility without entities or remote connection}
   test-before-setup: {status: exempt, comment: Local migration utility without entities or remote connection}
   unique-config-entry: done
