@@ -93,7 +93,7 @@ def _create_backup(path: str, config_dir: str) -> str | None:
     backup_dir = os.path.join(config_dir, ".awtrix_blueprint_migrator_backups")
     os.makedirs(backup_dir, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    backup_path = os.path.join(backup_dir, f"automations_{stamp}.yaml")
+    backup_path = os.path.join(backup_dir, f"automations_{stamp}_{uuid.uuid4().hex}.yaml")
     shutil.copy2(path, backup_path)
     return backup_path
 

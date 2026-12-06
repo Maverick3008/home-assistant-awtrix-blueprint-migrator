@@ -139,3 +139,16 @@ Die Aktion besitzt das Pflichtfeld **Neues AWTRIX-Zielgerät** (`target_awtrix_d
 - Numerische Legacy-Icon-IDs werden bei der Migration ausdrücklich als String übernommen.
 - App-Namen werden weiterhin bereits bei der Migration normalisiert.
 - Vorhandene Ziel-Blueprint-Dateien werden weiterhin nicht ungefragt überschrieben. Bei einer Neuinstallation wird der aktuelle v0.1.8-Blueprint automatisch installiert.
+
+## Entfernen
+
+Unter Einstellungen → Geräte & Dienste den Eintrag AWTRIX Blueprint Migrator
+löschen. Erst danach die Integration aus HACS bzw. dem Ordner custom_components
+entfernen und Home Assistant neu starten. Kopierte Automationen, der installierte
+Blueprint und Sicherungen bleiben erhalten. Vor dem Löschen des Blueprints
+prüfen, welche Automationen ihn noch verwenden.
+
+## v0.1.9
+
+Jede Sicherung erhält einen eigenen Dateinamen, auch bei mehreren Migrationen
+in derselben Sekunde. Der Dokumentationslink führt zum korrekten Repository.
