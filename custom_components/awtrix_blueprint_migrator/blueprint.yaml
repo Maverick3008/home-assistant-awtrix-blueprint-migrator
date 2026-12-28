@@ -299,7 +299,6 @@ blueprint:
             object: {}
 
 mode: restart
-max_exceeded: silent
 
 variables:
   device_ids: !input awtrix_device

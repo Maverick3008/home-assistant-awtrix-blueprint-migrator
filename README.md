@@ -138,7 +138,7 @@ Die Aktion besitzt das Pflichtfeld **Neues AWTRIX-Zielgerät** (`target_awtrix_d
 - Font-Auswahl für Wert 1, Wert 2, Wert 3 und Titel.
 - Numerische Legacy-Icon-IDs werden bei der Migration ausdrücklich als String übernommen.
 - App-Namen werden weiterhin bereits bei der Migration normalisiert.
-- Vorhandene Ziel-Blueprint-Dateien werden weiterhin nicht ungefragt überschrieben. Bei einer Neuinstallation wird der aktuelle v0.1.8-Blueprint automatisch installiert.
+- Vorhandene Ziel-Blueprint-Dateien werden weiterhin nicht ungefragt überschrieben. Bei einer Neuinstallation wird der mitgelieferte Blueprint automatisch installiert.
 
 ## Entfernen
 
@@ -152,3 +152,7 @@ prüfen, welche Automationen ihn noch verwenden.
 
 Jede Sicherung erhält einen eigenen Dateinamen, auch bei mehreren Migrationen
 in derselben Sekunde. Der Dokumentationslink führt zum korrekten Repository.
+
+## v0.1.11
+
+Der mitgelieferte Blueprint verwendet weiterhin `mode: restart`. Die wirkungslose Zeile `max_exceeded: silent` entfällt. Wer die Spook-Warnung bei einer bestehenden Installation erhält, kann diese Zeile in `blueprints/automation/awtrix_blueprint_migrator/awtrix_ng_layout_app_extended.yaml` entfernen und die Automationen neu laden. Das Update lässt vorhandene Blueprint-Dateien unverändert.
